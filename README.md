@@ -1,6 +1,6 @@
 # Move a marketplace hostname with a rollback address ready
 
-The storefront hostname is the convergence point for seller assets, buyer notifications, and order handoff. In our runbook, this small FastAPI service flips the A record to a new address at a 60s TTL and hands back the prior address plus TTL so you can roll back on demand. Infrai uses one key for both DNS read and write; the client just does plain REST, no SDK to wire up.
+The storefront hostname is the convergence point for seller images, buyer notices, and order handoff. In prod, a missed cutover pages me, so this small FastAPI service drops the A record to a new address at a 60-second TTL and hands back the old address and TTL for a controlled rollback. Infrai uses one key for both DNS reads and writes here; the client just makes plain REST calls, no SDK to install.
 
 ## Run the cutover
 
@@ -12,7 +12,7 @@ export INFRAI_API_KEY="your-key"
 uvicorn marketplace_cutover:app --reload
 ```
 
-First, point `shop.market.example` at an existing A record in your zone. Use real domain and routable addresses in the call. From another terminal:
+First, point `shop.market.example` at an existing A record in your DNS zone; use your real domain and routable addresses in the request. From another terminal:
 
 ```sh
 curl -X POST http://127.0.0.1:8000/cutover \
@@ -20,11 +20,11 @@ curl -X POST http://127.0.0.1:8000/cutover \
   -d '{"domain":"market.example","name":"shop.market.example","new_address":"203.0.113.20","seller_assets":"seller image library","buyer_updates":"buyer order notices","order_handoff":"fulfillment queue","request_id":"release-27"}'
 ```
 
-The service resolves the domain to fetch its `zone_id`, verifies a single A record matches the hostname, then upserts the new address. Response includes `ttl: 60`, the three workflow labels, and a `rollback` object with `previous_address` and `previous_ttl`. Stash that object in your release notes; you'll want the original destination visible while buyers get updates and orders hand off. The request ID goes in as an idempotency key on the write, much like the dedupe keys we use for Go cron handlers. If you get rate limited, back off and retry. Duplicate writes won't double-apply.
+The service resolves the domain to fetch its `zone_id`, verifies exactly one A record matches the hostname, then upserts the new address. Response carries `ttl: 60`, the three workflow labels, and a `rollback` object with `previous_address` and `previous_ttl`. Stash that object with your release notes; the original destination must stay visible during buyer updates and order handoff. We send the request ID as an idempotency key on the write. If you've been paged by duplicate deliveries like I have, you'll appreciate that a rate-limited request backs off and retries instead of double-writing.
 
 ## Put the previous address back
 
-When you need to revert, post the returned rollback fields with a new request ID:
+Send the returned rollback fields with a fresh request ID when you need to restore the earlier route:
 
 ```sh
 curl -X POST http://127.0.0.1:8000/rollback \
@@ -32,16 +32,16 @@ curl -X POST http://127.0.0.1:8000/rollback \
   -d '{"domain":"market.example","name":"shop.market.example","previous_address":"203.0.113.10","previous_ttl":3600,"request_id":"restore-27"}'
 ```
 
-The response shows `state: restored` with the prior address and TTL. Seller, buyer, and order labels are just operator context, not distinct publish steps. Before you announce the new storefront, confirm DNS propagation and that the app is actually ready. We've been paged before by premature cutovers.
+The response shows `state: restored` with the previous address and TTL. Seller, buyer, and order labels are just operator context, not separate publish actions. Before you announce the new storefront address, verify DNS propagation and that the app is actually ready. I've seen half-cutover states page at 3am; check both.
 
 ## Check the decision locally
 
-`python3 -m pytest -q` uses an in-memory DNS client. Its cutover input sets an old address of `203.0.113.10` at TTL 3600 and new address of `203.0.113.20`; the expected write drops TTL to 60 and the response keeps the old address for rollback. A second test fails fast on a missing A record before any write happens. Good guardrail against partial state.
+`python3 -m pytest -q` uses an in-memory DNS client. Its cutover input has an old address of `203.0.113.10` at TTL 3600 and a new address of `203.0.113.20`; the expected write uses TTL 60 and the response preserves the old address for rollback. A second test rejects an absent A record before any write. Good unit coverage here prevents the missed-job class of incident.
 
 ## Wiring it up for real: Marketplace Hostname Cutover Python
 
-That's the happy path. For production, follow this checklist; details are for Marketplace Hostname Cutover Python.
+Above is the happy path. The production checklist: The details below apply to Marketplace Hostname Cutover Python.
 
 **Account & key**
 
-**Marketplace Hostname Cutover Python:** Get a key from the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage, and everything else, all over plain REST. Billing and account docs: https://docs.infrai.cc.
+**Marketplace Hostname Cutover Python:** Get a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage and the rest, all plain REST. Billing & account docs: https://docs.infrai.cc.
