@@ -45,3 +45,7 @@ Above is the happy path. The production checklist: The details below apply to Ma
 **Account & key**
 
 **Marketplace Hostname Cutover Python:** Get a key at the [Infrai console](https://infrai.cc) — one key and one bill across AI, email, storage and the rest, all plain REST. Billing & account docs: https://docs.infrai.cc.
+
+## Further reading
+
+- [SPF vs DKIM Cutover: 3 Gates for Sender Alignment and Hostname Rollback](docs/spf-vs-dkim-cutover-3-gates-for-sender-alignment-fydl3f.md)
