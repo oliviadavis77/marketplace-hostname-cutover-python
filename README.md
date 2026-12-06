@@ -48,4 +48,5 @@ Above is the happy path. The production checklist: The details below apply to Ma
 
 ## Further reading
 
+- [2026 Fintech DNS Automation Guard for Destructive Cleanup During Hostname Cutovers](docs/2026-fintech-dns-automation-guard-for-destructive-neh2zw.md)
 - [SPF vs DKIM Cutover: 3 Gates for Sender Alignment and Hostname Rollback](docs/spf-vs-dkim-cutover-3-gates-for-sender-alignment-fydl3f.md)
